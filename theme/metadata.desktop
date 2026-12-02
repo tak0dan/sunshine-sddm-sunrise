@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=Sunshine Sunrise
+Description=SunshineOS login screen, derived from KDE Plasma's Breeze
+Author=SunshineOS; derived from Breeze by the KDE Visual Design Group
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0.0
+Website=https://github.com/tak0dan/sunshine-sddm-sunrise
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=sunshine-sunrise
+Theme-API=2.0
+QtVersion=6
