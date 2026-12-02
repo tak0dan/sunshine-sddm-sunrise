@@ -4,7 +4,10 @@
 
     SPDX-License-Identifier: LGPL-2.0-or-later
 
-    Derived from Login.qml and Main.qml of the Breeze SDDM theme (plasma-desktop).
+    SPDX-FileCopyrightText: 2014 David Edmundson <davidedmundson@kde.org>
+
+    Derived from Login.qml and Main.qml of the Breeze SDDM theme (plasma-desktop) and, for the user delegate, from
+    UserList.qml of org.kde.breeze.components (plasma-workspace).
 */
 
 import QtQuick
@@ -37,6 +40,30 @@ SessionManagementScreen {
     signal userListRequested()
 
     userList.opacity: busy ? 0.75 : 1
+    // The shared list's delegate, plus break points: a long unbroken name would otherwise run over its neighbours.
+    userList.delegate: UserDelegate {
+        required property int index
+        required property string icon
+        required property var model
+        readonly property string fullName: model.realName || model.name
+
+        width: ListView.view.userItemWidth
+        height: ListView.view.userItemHeight
+        name: ListView.view.count > 1 ? fullName.replace(/(\S{10})(?=\S)/g, "$1\u200B") : fullName
+        userName: model.name
+        avatarPath: icon || ""
+        iconSource: "user-identity"
+        needsPassword: model.needsPassword ?? true
+        fontSize: ListView.view.fontSize
+        constrainText: ListView.view.count > 1
+        isCurrent: ListView.isCurrentItem
+        Accessible.name: fullName
+        onClicked: {
+            const view = ListView.view
+            view.currentIndex = index
+            view.userSelected()
+        }
+    }
     actionItemsVisible: !keyboardShown
 
     onShowUsernamePromptChanged: {

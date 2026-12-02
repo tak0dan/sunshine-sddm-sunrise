@@ -13,7 +13,7 @@ from PySide6.QtQuick import QQuickView, QQuickItem
 from PySide6.QtTest import QTest
 
 THEME = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / "theme").resolve()
-LOG, FAILS, CHECKS = [], [], [0]
+LOG, FAILS, CHECKS, KEEP = [], [], [0], []
 qInstallMessageHandler(lambda t, c, m: LOG.append(m))
 app = QGuiApplication([])
 
@@ -77,9 +77,9 @@ def walk(item):
 
 
 class Greeter:
-    def __init__(self, users=3, last=0, all_=True, sessions=2, lastSession=0, layouts=("English",), password=True):
+    def __init__(self, users=3, last=0, all_=True, sessions=2, lastSession=0, layouts=("English",), password=True, names=()):
         LOG.clear()
-        rows = [{"name": f"u{i}", "realName": f"User {i}", "icon": "", "needsPassword": password} for i in range(users)]
+        rows = [{"name": f"u{i}", "realName": names[i] if names else f"User {i}", "icon": "", "needsPassword": password} for i in range(users)]
         self.users, self.sessions = Users(rows, min(last, max(users - 1, 0)), all_), Sessions(sessions, lastSession)
         self.sddm, self.keyboard = Sddm(), Keyboard(layouts)
         self.config = QQmlPropertyMap()
@@ -122,13 +122,18 @@ class Greeter:
         # Only warnings from the theme's own files count; offscreen Qt and absent D-Bus are noisy.
         bad = [m for m in LOG if str(THEME) in m and ".qml" in m]
         check("no QML warnings from the theme", not bad, bad[:4])
-        self.view.hide(); self.view.deleteLater(); QTest.qWait(50)
+        self.view.hide(); KEEP.append(self); QTest.qWait(50)   # destroying views lets PySide reuse stale wrappers
 
 
 def check(what, ok, detail=""):
     CHECKS[0] += 1
     if not ok:
         FAILS.append(what); print("FAIL", what, detail)
+
+
+def shot(g, name):
+    if os.environ.get("SHOTS"):
+        g.view.grabWindow().save(str(pathlib.Path(os.environ["SHOTS"]) / name))
 
 
 # last user preselected, password focused, login carries user, password and session
@@ -142,6 +147,7 @@ g.key(Qt.Key_Return)
 check("no double submit", len(g.sddm.calls) == 1, g.sddm.calls)
 g.sddm.loginFailed.emit(); QTest.qWait(1500)
 check("failure unlocks", g.stack().property("enabled"))
+shot(g, "behaviour-login-failed.png")
 check("failure message", "Login Failed" in g.form().property("notificationMessage"), g.form().property("notificationMessage"))
 check("failure keeps focus and selects the password", g.password().property("activeFocus") and g.password().property("selectedText") == "pw",
       (g.password().property("activeFocus"), g.password().property("selectedText"), g.password().property("text")))
@@ -170,6 +176,14 @@ for what, kw, expected in (("7 users show the list", dict(users=7), False), ("8 
         check("no Other button without a list", not g.button("Other…").isVisible())
     g.close()
 
+# clicking a user selects it; long unbroken names get break points
+g = Greeter(users=3, names=["A", "Maximiliana" * 4, "C"])
+delegates = [i for i in g.all("UserDelegate") + [d for d in walk(g.form()) if d.property("userName") is not None and d.property("avatarPath") is not None] if i.property("userName") == "u1"]
+check("long name gets break points", delegates and "\u200b" in delegates[0].property("name"))
+g.click(delegates[0])
+check("click selects the user", g.selected() == "u1", g.selected())
+g.close()
+
 # passwordless account
 g = Greeter(users=1, password=False)
 check("passwordless hides the field", not g.password().isVisible())
@@ -185,6 +199,7 @@ for label, call in (("Hibernate", "hibernate"), ("Sleep", "suspend"), ("Restart"
 g.click(g.button("Other…"))
 check("Other opens the name page", g.stack().property("depth") == 2 and g.form().property("showUsernamePrompt"))
 check("name page hides Hibernate and Other", not g.button("Hibernate").isVisible() and not g.button("Other…").isVisible())
+shot(g, "behaviour-name-page.png")
 g.type("carol"); g.key(Qt.Key_Return); g.type("s"); g.key(Qt.Key_Return)
 check("login from the name page", g.sddm.calls[-1] == ("carol", "s", 0), g.sddm.calls)
 g.sddm.loginFailed.emit(); QTest.qWait(1500)
