@@ -215,7 +215,7 @@ SessionManagementScreen {
             text: i18ndc("plasma-desktop-sddm-theme", "Suspend to disk", "Hibernate")
             onClicked: sddm.hibernate()
             enabled: sddm.canHibernate
-            visible: !form.otherUser
+            visible: !form.otherUser && sddm.canHibernate   // not offered at all where it cannot work (research/300 B10)
         },
         ActionButton {
             icon.name: "system-suspend"

@@ -58,3 +58,11 @@ class Theme(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HibernateHidden(unittest.TestCase):
+    def test_the_hibernate_button_is_hidden_when_the_system_cannot_hibernate(self):
+        import pathlib, re
+        qml = (pathlib.Path(__file__).resolve().parent.parent / "theme/LoginForm.qml").read_text()
+        block = qml[qml.index('icon.name: "system-hibernate"'):qml.index('icon.name: "system-suspend"')]
+        self.assertRegex(block, r"visible: .*sddm\.canHibernate")
